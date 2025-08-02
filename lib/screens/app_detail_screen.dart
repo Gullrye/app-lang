@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
+import 'package:async/async.dart';
+import 'package:flutter/services.dart';
 import 'package:app_lang/services/tech_stack_detector.dart';
 import 'package:app_lang/services/app_service.dart';
 
@@ -14,6 +17,7 @@ class AppDetailScreen extends StatefulWidget {
 class _AppDetailScreenState extends State<AppDetailScreen> {
   TechStack? _techStack;
   bool _isAnalyzing = true;
+  CancelableOperation? _analysisOperation;
 
   @override
   void initState() {
@@ -21,18 +25,74 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
     _analyzeTechStack();
   }
 
+  @override
+  void dispose() {
+    _analysisOperation?.cancel();
+    super.dispose();
+  }
+
   Future<void> _analyzeTechStack() async {
+    // 取消之前的操作
+    _analysisOperation?.cancel();
+    _analysisOperation = null;
+
+    setState(() {
+      _isAnalyzing = true;
+      _techStack = null;
+    });
+
+    _analysisOperation = CancelableOperation.fromFuture(
+      TechStackDetector.detectTechStack(widget.app).timeout(
+        const Duration(seconds: 30),
+        onTimeout: () {
+          throw TimeoutException('分析超时，请重试');
+        },
+      ),
+    );
+
     try {
-      TechStack stack = await TechStackDetector.detectTechStack(widget.app);
-      setState(() {
-        _techStack = stack;
-        _isAnalyzing = false;
-      });
+      TechStack stack = await _analysisOperation!.value;
+      if (mounted) {
+        setState(() {
+          _techStack = stack;
+          _isAnalyzing = false;
+        });
+      }
+    } on PlatformException catch (e) {
+      if (mounted) {
+        setState(() {
+          _isAnalyzing = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('分析失败: ${e.message}')),
+        );
+      }
+    } on TimeoutException catch (e) {
+      if (mounted) {
+        setState(() {
+          _isAnalyzing = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message ?? '分析超时')),
+        );
+      }
     } catch (e) {
-      setState(() {
-        _isAnalyzing = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isAnalyzing = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('分析失败: ${e.toString()}')),
+        );
+      }
     }
+  }
+
+  void _cancelAnalysis() {
+    _analysisOperation?.cancel();
+    setState(() {
+      _isAnalyzing = false;
+    });
   }
 
   @override
@@ -41,6 +101,19 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
       appBar: AppBar(
         title: Text(widget.app.appName),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: _isAnalyzing ? _cancelAnalysis : () => Navigator.pop(context),
+          tooltip: _isAnalyzing ? '取消分析' : '返回',
+        ),
+        actions: [
+          if (_isAnalyzing)
+            IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: _cancelAnalysis,
+              tooltip: '取消分析',
+            ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -139,19 +212,33 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
             ),
             const SizedBox(height: 16),
             if (_isAnalyzing)
-              const Center(
+              Center(
                 child: Column(
                   children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: 16),
-                    Text('正在分析技术栈...'),
+                    const CircularProgressIndicator(),
+                    const SizedBox(height: 16),
+                    const Text('正在分析技术栈...'),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: _cancelAnalysis,
+                      child: const Text('取消分析'),
+                    ),
                   ],
                 ),
               )
             else if (_techStack != null)
               _buildTechStackResult(_techStack!)
             else
-              const Text('分析失败，请重试'),
+              Column(
+                children: [
+                  const Text('分析失败，请重试'),
+                  const SizedBox(height: 8),
+                  ElevatedButton(
+                    onPressed: _analyzeTechStack,
+                    child: const Text('重新分析'),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
@@ -163,42 +250,54 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
     Color stackColor = _getTechStackColor(techStack);
     IconData stackIcon = _getTechStackIcon(techStack);
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: stackColor.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: stackColor),
-      ),
-      child: Row(
-        children: [
-          Icon(stackIcon, color: stackColor, size: 32),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '检测到的技术栈',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey[700],
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  stackName,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: stackColor,
-                  ),
-                ),
-              ],
-            ),
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: stackColor.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: stackColor),
           ),
-        ],
-      ),
+          child: Row(
+            children: [
+              Icon(stackIcon, color: stackColor, size: 32),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '检测到的技术栈',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey[700],
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      stackName,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: stackColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: ElevatedButton.icon(
+            onPressed: _analyzeTechStack,
+            icon: const Icon(Icons.refresh),
+            label: const Text('重新分析'),
+          ),
+        ),
+      ],
     );
   }
 

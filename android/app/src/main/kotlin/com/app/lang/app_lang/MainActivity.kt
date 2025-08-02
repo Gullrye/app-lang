@@ -2,19 +2,52 @@ package com.app.lang.app_lang
 
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.util.zip.ZipFile
+import kotlin.concurrent.thread
 
 class MainActivity: FlutterActivity() {
-    private val CHANNEL = "app_lang/app_service"
+    private val APP_SERVICE_CHANNEL = "app_lang/app_service"
+    private val TECH_STACK_CHANNEL = "app_lang/tech_stack_detector"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
+        
+        // App service channel
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, APP_SERVICE_CHANNEL).setMethodCallHandler { call, result ->
             if (call.method == "getInstalledApps") {
                 val apps = getInstalledApps()
                 result.success(apps)
+            } else {
+                result.notImplemented()
+            }
+        }
+        
+        // Tech stack detector channel
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, TECH_STACK_CHANNEL).setMethodCallHandler { call, result ->
+            if (call.method == "analyzeApk") {
+                val apkPath = call.argument<String>("apkPath")
+                val packageName = call.argument<String>("packageName")
+                
+                // 在后台线程中执行分析
+                thread {
+                    try {
+                        val techStack = analyzeApk(apkPath, packageName)
+                        // 回到主线程返回结果
+                        runOnUiThread {
+                            result.success(techStack)
+                        }
+                    } catch (e: Exception) {
+                        Log.e("TechStackDetector", "Error in background thread: ${e.message}")
+                        runOnUiThread {
+                            result.error("ANALYSIS_ERROR", e.message, null)
+                        }
+                    }
+                }
             } else {
                 result.notImplemented()
             }
@@ -48,5 +81,267 @@ class MainActivity: FlutterActivity() {
         }
         
         return appsList
+    }
+
+    private fun analyzeApk(apkPath: String?, packageName: String?): String? {
+        if (apkPath == null || packageName == null) {
+            return null
+        }
+
+        try {
+            val apkFile = File(apkPath)
+            if (!apkFile.exists()) {
+                return null
+            }
+
+            // 检查 APK 大小，过大的文件可能需要更长时间处理
+            val apkSize = apkFile.length()
+            if (apkSize > 100 * 1024 * 1024) { // 100MB
+                Log.w("TechStackDetector", "APK file is large (${apkSize / 1024 / 1024}MB), analysis may take longer")
+            }
+
+            return detectTechStackBySoLibraries(apkFile) ?: 
+                   detectTechStackByAssets(apkFile) ?: 
+                   detectTechStackByManifest(apkFile) ?: 
+                   detectTechStackByDexFiles(apkFile) ?: 
+                   "native"
+        } catch (e: Exception) {
+            Log.e("TechStackDetector", "Error analyzing APK: ${e.message}")
+            return null
+        }
+    }
+
+    private fun detectTechStackBySoLibraries(apkFile: File): String? {
+        try {
+            var hasFlutterLibs = false
+            var hasReactNativeLibs = false
+            var hasUniAppLibs = false
+            
+            ZipFile(apkFile).use { zip ->
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    val name = entry.name.lowercase()
+                    
+                    when {
+                        // Flutter 检测 - 更全面的检测
+                        name.contains("libflutter.so") || 
+                        name.contains("libapp.so") ||
+                        name.contains("libflutter_elf.so") ||
+                        name.contains("libflutter_wrapper.so") -> {
+                            hasFlutterLibs = true
+                        }
+                        
+                        // React Native 检测
+                        name.contains("libreactnativejni.so") || 
+                        name.contains("libjsc.so") ||
+                        name.contains("libhermes.so") ||
+                        name.contains("libreactnative.so") -> {
+                            hasReactNativeLibs = true
+                        }
+                        
+                        // Uni-app 检测
+                        name.contains("libweexcore.so") || 
+                        name.contains("libweexjs.so") ||
+                        name.contains("libweexjst.so") -> {
+                            hasUniAppLibs = true
+                        }
+                    }
+                }
+            }
+            
+            // 返回检测到的技术栈
+            return when {
+                hasFlutterLibs -> "flutter"
+                hasReactNativeLibs -> "react_native"
+                hasUniAppLibs -> "uni_app"
+                else -> null
+            }
+        } catch (e: Exception) {
+            Log.e("TechStackDetector", "Error detecting SO libraries: ${e.message}")
+        }
+        return null
+    }
+
+    private fun detectTechStackByDexFiles(apkFile: File): String? {
+        try {
+            var hasFlutterDex = false
+            var hasReactNativeDex = false
+            var hasUniAppDex = false
+            
+            ZipFile(apkFile).use { zip ->
+                val entries = zip.entries()
+                var processedFiles = 0
+                
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    val name = entry.name.lowercase()
+                    
+                    if (name.endsWith(".dex")) {
+                        processedFiles++
+                        
+                        // 对于非常大的DEX文件，仍然进行读取但增加缓冲区大小
+                        val bufferSize = if (entry.size > 5 * 1024 * 1024) {
+                            2 * 1024 * 1024 // 2MB for large files
+                        } else {
+                            minOf(entry.size.toInt(), 3 * 1024 * 1024) // 3MB or full file for smaller ones
+                        }
+                        
+                        try {
+                            val inputStream = zip.getInputStream(entry)
+                            val content = inputStream.bufferedReader().use { reader ->
+                                val buffer = CharArray(bufferSize)
+                                val bytesRead = reader.read(buffer)
+                                String(buffer, 0, bytesRead)
+                            }
+                        
+                            // Flutter 检测 - 优先检测核心特征
+                            if (content.contains("io.flutter") || 
+                                content.contains("FlutterEngine") ||
+                                content.contains("FlutterActivity") ||
+                                content.contains("dart:ui") ||
+                                content.contains("package:flutter") ||
+                                content.contains("FlutterMain") ||
+                                content.contains("DartExecutor") ||
+                                content.contains("FlutterLoader") ||
+                                content.contains("Isolate") ||
+                                content.contains("Zone") ||
+                                content.contains("ui.Image") ||
+                                content.contains("Canvas") ||
+                                content.contains("RenderObject") ||
+                                content.contains("flutter.embedding")) {
+                                hasFlutterDex = true
+                            }
+                            
+                            // React Native 检测
+                            if (content.contains("com.facebook.react") || 
+                                content.contains("ReactActivity") ||
+                                content.contains("ReactNativeHost") ||
+                                content.contains("ReactApplication") ||
+                                content.contains("com.facebook.react.modules") ||
+                                content.contains("reactnative") ||
+                                content.contains("ReactRootView")) {
+                                hasReactNativeDex = true
+                            }
+                            
+                            // Uni-app 检测
+                            if (content.contains("io.dcloud") || 
+                                content.contains("weex") ||
+                                content.contains("io.dcloud.common") ||
+                                content.contains("io.dcloud.feature") ||
+                                content.contains("uni-app") ||
+                                content.contains("DCUniApp")) {
+                                hasUniAppDex = true
+                            }
+                        } catch (e: Exception) {
+                            Log.w("TechStackDetector", "Error reading DEX file ${entry.name}: ${e.message}")
+                        }
+                        
+                        // 如果已经检测到所有技术栈，提前退出
+                        if (hasFlutterDex && hasReactNativeDex && hasUniAppDex) {
+                            break
+                        }
+                    }
+                }
+                
+                Log.d("TechStackDetector", "Processed $processedFiles DEX files")
+            }
+            
+            // 返回检测到的技术栈
+            return when {
+                hasFlutterDex -> "flutter"
+                hasReactNativeDex -> "react_native"
+                hasUniAppDex -> "uni_app"
+                else -> null
+            }
+        } catch (e: Exception) {
+            Log.e("TechStackDetector", "Error detecting DEX files: ${e.message}")
+        }
+        return null
+    }
+
+    private fun detectTechStackByAssets(apkFile: File): String? {
+        try {
+            ZipFile(apkFile).use { zip ->
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    val name = entry.name.lowercase()
+                    
+                    when {
+                        // Flutter 资产检测
+                        name.contains("assets/flutter_assets") || 
+                        name.contains("flutter_assets") ||
+                        name.contains("isolate_snapshot_data") ||
+                        name.contains("vm_snapshot_data") ||
+                        name.contains("kernel_blob.bin") ||
+                        name.contains("app_flutter_assets") ||
+                        name.contains("flutter_assets.json") -> {
+                            return "flutter"
+                        }
+                        
+                        // React Native 资产检测
+                        name.contains("assets/index.android.bundle") || 
+                        name.contains("assets/index.android.bundle.map") ||
+                        name.contains("assets/react_native") -> {
+                            return "react_native"
+                        }
+                        
+                        // Uni-app 资产检测
+                        name.contains("assets/apps") || 
+                        name.contains("assets/__uniapp") ||
+                        name.contains("assets/uni-app") -> {
+                            return "uni_app"
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.e("TechStackDetector", "Error detecting assets: ${e.message}")
+        }
+        return null
+    }
+
+    private fun detectTechStackByManifest(apkFile: File): String? {
+        try {
+            ZipFile(apkFile).use { zip ->
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    val name = entry.name.lowercase()
+                    
+                    if (name.contains("androidmanifest.xml")) {
+                        val inputStream = zip.getInputStream(entry)
+                        val content = inputStream.bufferedReader().use { it.readText() }
+                        
+                        when {
+                            // Flutter Manifest 检测
+                            content.contains("io.flutter.app.FlutterApplication") || 
+                            content.contains("io.flutter.embedding.android") ||
+                            content.contains("flutter.embedding.engine") ||
+                            content.contains("FlutterActivity") ||
+                            content.contains("FlutterApplication") -> {
+                                return "flutter"
+                            }
+                            
+                            // React Native Manifest 检测
+                            content.contains("com.facebook.react") || 
+                            content.contains("ReactApplication") -> {
+                                return "react_native"
+                            }
+                            
+                            // Uni-app Manifest 检测
+                            content.contains("io.dcloud") || 
+                            content.contains("weex") -> {
+                                return "uni_app"
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.e("TechStackDetector", "Error detecting manifest: ${e.message}")
+        }
+        return null
     }
 }

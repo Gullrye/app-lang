@@ -13,7 +13,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final AppService _appService = AppService();
   final TextEditingController _searchController = TextEditingController();
-  
+
   List<AppInfo> _apps = [];
   List<AppInfo> _filteredApps = [];
   bool _isLoading = true;
@@ -35,6 +35,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadApps() async {
     setState(() {
       _isLoading = true;
+      _filteredApps = []; // 清空当前显示的应用列表
     });
 
     try {
@@ -43,32 +44,47 @@ class _HomeScreenState extends State<HomeScreen> {
         setState(() {
           _hasPermission = false;
           _isLoading = false;
+          _apps = [];
+          _filteredApps = [];
         });
         return;
       }
 
       List<AppInfo> apps = await _appService.getInstalledApps();
+      final query = _searchController.text.toLowerCase();
+
       setState(() {
-        _apps = apps;
-        _filteredApps = apps;
+        _apps = apps; // 保存完整应用列表
         _hasPermission = true;
         _isLoading = false;
+
+        // 根据当前搜索词过滤应用
+        _filteredApps = query.isEmpty
+            ? apps
+            : apps.where((app) {
+                return app.appName.toLowerCase().contains(query) ||
+                       app.packageName.toLowerCase().contains(query);
+              }).toList();
       });
     } catch (e) {
       setState(() {
         _isLoading = false;
         _hasPermission = false;
+        _apps = [];
+        _filteredApps = [];
       });
     }
   }
 
   void _filterApps() {
-    String query = _searchController.text.toLowerCase();
+    final query = _searchController.text.toLowerCase();
     setState(() {
-      _filteredApps = _apps.where((app) {
-        return app.appName.toLowerCase().contains(query) ||
-               app.packageName.toLowerCase().contains(query);
-      }).toList();
+      _filteredApps = query.isEmpty
+          ? _apps
+          : _apps.where((app) {
+              return app.appName.toLowerCase().contains(query) ||
+                     app.packageName.toLowerCase().contains(query);
+            }).toList();
     });
   }
 
@@ -78,6 +94,13 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('应用技术栈分析器'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _loadApps,
+            tooltip: '刷新应用列表',
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -93,6 +116,7 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.all(8.0),
       child: TextField(
         controller: _searchController,
+        autofocus: false,
         decoration: InputDecoration(
           hintText: '搜索应用...',
           prefixIcon: const Icon(Icons.search),
