@@ -50,6 +50,9 @@ flutter_native_splash:
   image: "assets/app-lang-logo.png"
   android: true
   ios: false
+  android_12:
+    color: "#ffffff"
+    image: "assets/app-lang-logo.png"
 
 flutter_launcher_icons:
   android: true
