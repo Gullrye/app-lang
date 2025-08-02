@@ -2,6 +2,8 @@
 
 一个不太严谨的安卓应用技术栈分析器
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
 开发成员：GLM-4.5、Claude Sonnet 3.5、通义灵码
 
 ## 技术栈
