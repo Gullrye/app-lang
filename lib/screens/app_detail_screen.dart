@@ -266,16 +266,19 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
             else if (_techStack != null)
               _buildTechStackResult(_techStack!)
             else
-              Column(
-                children: [
-                  const Text('分析失败，请重试'),
-                  const SizedBox(height: 8),
-                  ElevatedButton(
-                    onPressed: _analyzeTechStack,
-                    child: const Text('重新分析'),
-                  ),
-                ],
-              ),
+              Center(
+                child: Column(
+                  children: [
+                    const SizedBox(height: 16),
+                    const Text('分析失败，请重试'),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: _analyzeTechStack,
+                      child: const Text('重新分析'),
+                    ),
+                  ],
+                ),
+              )
           ],
         ),
       ),

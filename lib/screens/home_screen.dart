@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart'; // 添加ScrollDirection定义的库
 import 'package:app_lang/services/app_service.dart';
 import 'package:app_lang/services/tech_stack_detector.dart';
 import 'package:app_lang/screens/app_detail_screen.dart';
+import 'package:app_lang/screens/permission_screen.dart';
 import 'dart:typed_data';
 
 class HomeScreen extends StatefulWidget {
@@ -97,6 +99,18 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: [
           IconButton(
+            icon: const Icon(Icons.privacy_tip),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const PermissionScreen(),
+                ),
+              );
+            },
+            tooltip: '权限管理',
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _loadApps,
             tooltip: '刷新应用列表',
@@ -164,12 +178,20 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return Expanded(
-      child: ListView.builder(
-        itemCount: _filteredApps.length,
-        itemBuilder: (context, index) {
-          AppInfo app = _filteredApps[index];
-          return _buildAppListItem(app);
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          if (notification is ScrollStartNotification) {
+            FocusScope.of(context).unfocus();
+          }
+          return true;
         },
+        child: ListView.builder(
+          itemCount: _filteredApps.length,
+          itemBuilder: (context, index) {
+            AppInfo app = _filteredApps[index];
+            return _buildAppListItem(app);
+          },
+        ),
       ),
     );
   }
