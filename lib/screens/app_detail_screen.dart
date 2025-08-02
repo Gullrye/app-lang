@@ -144,15 +144,13 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
               children: [
                 Container(
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  padding: const EdgeInsets.all(8),
                   child: widget.app.iconData != null
-                    ? Image.memory(widget.app.iconData!, width: 48, height: 48, fit: BoxFit.contain)
+                    ? Image.memory(widget.app.iconData!, width: 56, height: 56, fit: BoxFit.contain)
                     : Icon(
                         Icons.android,
-                        size: 48,
+                        size: 56,
                         color: Theme.of(context).colorScheme.primary,
                       ),
                 ),

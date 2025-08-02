@@ -3,8 +3,8 @@ import 'package:flutter/gestures.dart'; // 添加ScrollDirection定义的库
 import 'package:app_lang/services/app_service.dart';
 import 'package:app_lang/services/tech_stack_detector.dart';
 import 'package:app_lang/screens/app_detail_screen.dart';
-import 'package:app_lang/screens/permission_screen.dart';
 import 'dart:typed_data';
+import 'dart:async';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -19,13 +19,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List<AppInfo> _apps = [];
   List<AppInfo> _filteredApps = [];
-  bool _isLoading = true;
+  bool _isLoading = false;
   bool _hasPermission = false;
+  DateTime? _lastPressed;
 
   @override
   void initState() {
     super.initState();
-    _loadApps();
     _searchController.addListener(_filterApps);
   }
 
@@ -35,7 +35,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  Future<void> _loadApps() async {
+  Future<void> _requestPermissionAndLoadApps() async {
     setState(() {
       _isLoading = true;
       _filteredApps = []; // 清空当前显示的应用列表
@@ -91,36 +91,42 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Future<bool> _onWillPop() async {
+    final now = DateTime.now();
+    if (_lastPressed == null || now.difference(_lastPressed!) > const Duration(seconds: 2)) {
+      _lastPressed = now;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('再按一次退出程序'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return false;
+    }
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('应用技术栈分析器'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.privacy_tip),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const PermissionScreen(),
-                ),
-              );
-            },
-            tooltip: '权限管理',
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loadApps,
-            tooltip: '刷新应用列表',
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          _buildSearchBar(),
-          _buildContent(),
-        ],
+    return WillPopScope(
+      onWillPop: _onWillPop,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('应用技术栈分析器'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              onPressed: _hasPermission ? _requestPermissionAndLoadApps : null,
+              tooltip: '刷新应用列表',
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            _buildSearchBar(),
+            _buildContent(),
+          ],
+        ),
       ),
     );
   }
@@ -152,16 +158,21 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     if (!_hasPermission) {
-      return const Expanded(
+      return Expanded(
         child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.error, size: 64, color: Colors.red),
-              SizedBox(height: 16),
-              Text('需要权限才能获取应用列表'),
-              SizedBox(height: 16),
-              Text('请在设置中授予应用包查询权限'),
+              const Icon(Icons.privacy_tip, size: 64, color: Colors.blue),
+              const SizedBox(height: 16),
+              const Text('需要权限才能获取应用列表'),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: _requestPermissionAndLoadApps,
+                child: const Text('授予权限并加载应用'),
+              ),
+              const SizedBox(height: 16),
+              const Text('请在设置中授予应用包查询权限'),
             ],
           ),
         ),

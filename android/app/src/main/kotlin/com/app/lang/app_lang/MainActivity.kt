@@ -135,11 +135,33 @@ class MainActivity: FlutterActivity() {
                 Log.w("TechStackDetector", "APK file is large (${apkSize / 1024 / 1024}MB), analysis may take longer")
             }
 
-            return detectTechStackBySoLibraries(apkFile) ?: 
-                   detectTechStackByAssets(apkFile) ?: 
-                   detectTechStackByManifest(apkFile) ?: 
-                   detectTechStackByDexFiles(apkFile) ?: 
-                   "native"
+            // 按优先级顺序检测技术栈
+            // 1. 首先检测SO库（最可靠的检测方式）
+            val soResult = detectTechStackBySoLibraries(apkFile)
+            if (soResult != null) {
+                return soResult
+            }
+            
+            // 2. 检测DEX文件中的特征（次优检测方式）
+            val dexResult = detectTechStackByDexFiles(apkFile)
+            if (dexResult != null) {
+                return dexResult
+            }
+            
+            // 3. 检测资产文件（较弱的检测方式）
+            val assetsResult = detectTechStackByAssets(apkFile)
+            if (assetsResult != null) {
+                return assetsResult
+            }
+            
+            // 4. 检测Manifest文件（辅助检测方式）
+            val manifestResult = detectTechStackByManifest(apkFile)
+            if (manifestResult != null) {
+                return manifestResult
+            }
+            
+            // 如果没有检测到特定技术栈，则认为是原生应用
+            return "native"
         } catch (e: Exception) {
             Log.e("TechStackDetector", "Error analyzing APK: ${e.message}")
             return null
@@ -185,7 +207,7 @@ class MainActivity: FlutterActivity() {
                 }
             }
             
-            // 返回检测到的技术栈
+            // 返回检测到的技术栈（按优先级）
             return when {
                 hasFlutterLibs -> "flutter"
                 hasReactNativeLibs -> "react_native"
@@ -268,13 +290,13 @@ class MainActivity: FlutterActivity() {
                                 content.contains("DCUniApp")) {
                                 hasUniAppDex = true
                             }
+                            
+                            // 如果已经检测到所有技术栈，提前退出
+                            if (hasFlutterDex && hasReactNativeDex && hasUniAppDex) {
+                                break
+                            }
                         } catch (e: Exception) {
                             Log.w("TechStackDetector", "Error reading DEX file ${entry.name}: ${e.message}")
-                        }
-                        
-                        // 如果已经检测到所有技术栈，提前退出
-                        if (hasFlutterDex && hasReactNativeDex && hasUniAppDex) {
-                            break
                         }
                     }
                 }
@@ -282,7 +304,7 @@ class MainActivity: FlutterActivity() {
                 Log.d("TechStackDetector", "Processed $processedFiles DEX files")
             }
             
-            // 返回检测到的技术栈
+            // 返回检测到的技术栈（按优先级）
             return when {
                 hasFlutterDex -> "flutter"
                 hasReactNativeDex -> "react_native"
@@ -328,6 +350,14 @@ class MainActivity: FlutterActivity() {
                         name.contains("assets/uni-app") -> {
                             return "uni_app"
                         }
+                        
+                        // 特殊处理：支付宝等应用可能包含uni-app相关资产但并非uni-app应用
+                        // 如果发现可疑的资产，需要进一步确认
+                        name.contains("uniapp") || name.contains("uni-app") -> {
+                            // 需要进一步检测确认是否真的是uni-app应用
+                            // 这里我们不立即返回，而是继续检测其他特征
+                            Log.d("TechStackDetector", "Found suspicious uni-app assets in $name")
+                        }
                     }
                 }
             }
@@ -368,7 +398,9 @@ class MainActivity: FlutterActivity() {
                             // Uni-app Manifest 检测
                             content.contains("io.dcloud") || 
                             content.contains("weex") -> {
-                                return "uni_app"
+                                // 特殊处理：支付宝等应用可能包含io.dcloud但并非uni-app应用
+                                // 需要进一步确认
+                                Log.d("TechStackDetector", "Found suspicious uni-app manifest entries")
                             }
                         }
                     }
