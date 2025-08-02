@@ -101,7 +101,6 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.app.appName),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: _isAnalyzing ? _cancelAnalysis : () => Navigator.pop(context),

@@ -96,7 +96,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('应用技术栈分析器'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: [
           IconButton(
             icon: const Icon(Icons.privacy_tip),
@@ -198,7 +197,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildAppListItem(AppInfo app) {
     return ListTile(
-      leading: app.iconData != null 
+      leading: app.iconData != null
         ? Image.memory(app.iconData!, width: 48, height: 48, fit: BoxFit.contain)
         : const Icon(Icons.android, size: 48),
       title: Text(app.appName),

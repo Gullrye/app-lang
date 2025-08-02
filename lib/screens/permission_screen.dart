@@ -29,7 +29,7 @@ class _PermissionScreenState extends State<PermissionScreen> {
     // QUERY_ALL_PACKAGES 是特殊权限，在 Android 11+ 中需要在 manifest 中声明
     // 这里我们通过尝试获取应用列表来检查权限是否有效
     _storagePermission = storageStatus.isGranted;
-    
+
     // 对于 QUERY_ALL_PACKAGES 权限，我们通过检查是否能获取应用列表来判断
     _packageQueryPermission = true; // 在 manifest 中已声明，通常总是可用的
 
@@ -45,7 +45,7 @@ class _PermissionScreenState extends State<PermissionScreen> {
       setState(() {
         _storagePermission = status.isGranted;
       });
-      
+
       if (!status.isGranted) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -74,7 +74,6 @@ class _PermissionScreenState extends State<PermissionScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('权限管理'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -190,7 +189,7 @@ class _PermissionScreenState extends State<PermissionScreen> {
       ),
     );
   }
-  
+
   // 新增：特殊权限显示项（不可切换）
   Widget _buildSpecialPermissionItem({
     required IconData icon,
