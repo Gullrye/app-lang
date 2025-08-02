@@ -20,13 +20,13 @@ class _HomeScreenState extends State<HomeScreen> {
   List<AppInfo> _apps = [];
   List<AppInfo> _filteredApps = [];
   bool _isLoading = false;
-  bool _hasPermission = false;
   DateTime? _lastPressed;
 
   @override
   void initState() {
     super.initState();
     _searchController.addListener(_filterApps);
+    _loadAppList(); // 直接加载应用列表
   }
 
   @override
@@ -35,33 +35,22 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  Future<void> _requestPermissionAndLoadApps() async {
-    setState(() {
-      _isLoading = true;
-      _filteredApps = []; // 清空当前显示的应用列表
-    });
 
+  /// 加载应用列表
+  Future<void> _loadAppList() async {
     try {
-      bool hasPermission = await _appService.requestPermissions();
-      if (!hasPermission) {
-        setState(() {
-          _hasPermission = false;
-          _isLoading = false;
-          _apps = [];
-          _filteredApps = [];
-        });
-        return;
-      }
-
-      List<AppInfo> apps = await _appService.getInstalledApps();
-      final query = _searchController.text.toLowerCase();
-
       setState(() {
-        _apps = apps; // 保存完整应用列表
-        _hasPermission = true;
+        _isLoading = true;
+      });
+      
+      List<AppInfo> apps = await _appService.getInstalledApps();
+      
+      setState(() {
+        _apps = apps;
         _isLoading = false;
-
+        
         // 根据当前搜索词过滤应用
+        final query = _searchController.text.toLowerCase();
         _filteredApps = query.isEmpty
             ? apps
             : apps.where((app) {
@@ -70,14 +59,15 @@ class _HomeScreenState extends State<HomeScreen> {
               }).toList();
       });
     } catch (e) {
+      print('Error loading app list: $e');
       setState(() {
         _isLoading = false;
-        _hasPermission = false;
         _apps = [];
         _filteredApps = [];
       });
     }
   }
+
 
   void _filterApps() {
     final query = _searchController.text.toLowerCase();
@@ -116,7 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
           actions: [
             IconButton(
               icon: const Icon(Icons.refresh),
-              onPressed: _hasPermission ? _requestPermissionAndLoadApps : null,
+              onPressed: _loadAppList,
               tooltip: '刷新应用列表',
             ),
           ],
@@ -157,27 +147,6 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    if (!_hasPermission) {
-      return Expanded(
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.privacy_tip, size: 64, color: Colors.blue),
-              const SizedBox(height: 16),
-              const Text('需要权限才能获取应用列表'),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _requestPermissionAndLoadApps,
-                child: const Text('授予权限并加载应用'),
-              ),
-              const SizedBox(height: 16),
-              const Text('请在设置中授予应用包查询权限'),
-            ],
-          ),
-        ),
-      );
-    }
 
     if (_filteredApps.isEmpty) {
       return const Expanded(

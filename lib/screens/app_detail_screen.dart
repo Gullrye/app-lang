@@ -344,10 +344,22 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
         return Colors.blue;
       case TechStack.reactNative:
         return Colors.cyan;
-      case TechStack.native:
-        return Colors.green;
       case TechStack.uniApp:
         return Colors.orange;
+      case TechStack.cordova:
+        return Colors.deepPurple;
+      case TechStack.xamarin:
+        return Colors.indigo;
+      case TechStack.ionic:
+        return Colors.blueAccent;
+      case TechStack.hybrid:
+        return Colors.teal;
+      case TechStack.webview:
+        return Colors.lime;
+      case TechStack.native:
+        return Colors.green;
+      case TechStack.web:
+        return Colors.amber;
       case TechStack.unknown:
         return Colors.grey;
     }
@@ -359,10 +371,22 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
         return Icons.flutter_dash;
       case TechStack.reactNative:
         return Icons.code;
-      case TechStack.native:
-        return Icons.android;
       case TechStack.uniApp:
         return Icons.web;
+      case TechStack.cordova:
+        return Icons.phone_android;
+      case TechStack.xamarin:
+        return Icons.developer_mode;
+      case TechStack.ionic:
+        return Icons.bolt;
+      case TechStack.hybrid:
+        return Icons.merge_type;
+      case TechStack.webview:
+        return Icons.web_asset;
+      case TechStack.native:
+        return Icons.android;
+      case TechStack.web:
+        return Icons.language;
       case TechStack.unknown:
         return Icons.help_outline;
     }

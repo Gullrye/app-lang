@@ -4,8 +4,14 @@ import 'package:app_lang/services/app_service.dart';
 enum TechStack {
   flutter,
   reactNative,
-  native,
   uniApp,
+  cordova,
+  xamarin,
+  ionic,
+  hybrid,
+  webview,
+  native,
+  web,
   unknown,
 }
 
@@ -31,8 +37,20 @@ class TechStackDetector {
             return TechStack.reactNative;
           case 'uni_app':
             return TechStack.uniApp;
+          case 'cordova':
+            return TechStack.cordova;
+          case 'xamarin':
+            return TechStack.xamarin;
+          case 'ionic':
+            return TechStack.ionic;
+          case 'hybrid':
+            return TechStack.hybrid;
+          case 'webview':
+            return TechStack.webview;
           case 'native':
             return TechStack.native;
+          case 'web':
+            return TechStack.web;
         }
       }
       
@@ -92,10 +110,22 @@ class TechStackDetector {
         return 'Flutter';
       case TechStack.reactNative:
         return 'React Native';
-      case TechStack.native:
-        return '原生 Android';
       case TechStack.uniApp:
         return 'Uni-app';
+      case TechStack.cordova:
+        return 'Cordova';
+      case TechStack.xamarin:
+        return 'Xamarin';
+      case TechStack.ionic:
+        return 'Ionic';
+      case TechStack.hybrid:
+        return '混合开发';
+      case TechStack.webview:
+        return 'WebView';
+      case TechStack.native:
+        return '原生 Android';
+      case TechStack.web:
+        return 'Web应用';
       case TechStack.unknown:
         return '未知';
     }
