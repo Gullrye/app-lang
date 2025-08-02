@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'dart:typed_data';
 
 class AppInfo {
   final String appName;
@@ -9,6 +10,7 @@ class AppInfo {
   final String? apkPath;
   final int? installTimeMillis;
   final int? updateTimeMillis;
+  final Uint8List? iconData;
 
   AppInfo({
     required this.appName,
@@ -18,6 +20,7 @@ class AppInfo {
     this.apkPath,
     this.installTimeMillis,
     this.updateTimeMillis,
+    this.iconData,
   });
 }
 
@@ -49,15 +52,23 @@ class AppService {
         return _getMockApps();
       }
       
-      return apps.map((app) => AppInfo(
-        appName: app['appName'],
-        packageName: app['packageName'],
-        versionName: app['versionName'],
-        versionCode: app['versionCode'],
-        apkPath: app['apkPath'],
-        installTimeMillis: app['installTimeMillis'],
-        updateTimeMillis: app['updateTimeMillis'],
-      )).toList();
+      return apps.map((app) {
+        Uint8List? iconData;
+        if (app['iconData'] != null) {
+          iconData = Uint8List.fromList(List<int>.from(app['iconData']));
+        }
+        
+        return AppInfo(
+          appName: app['appName'],
+          packageName: app['packageName'],
+          versionName: app['versionName'],
+          versionCode: app['versionCode'],
+          apkPath: app['apkPath'],
+          installTimeMillis: app['installTimeMillis'],
+          updateTimeMillis: app['updateTimeMillis'],
+          iconData: iconData,
+        );
+      }).toList();
     } on PlatformException catch (e) {
       print('Platform error: $e');
       return _getMockApps();

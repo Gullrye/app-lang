@@ -4,6 +4,7 @@ import 'package:async/async.dart';
 import 'package:flutter/services.dart';
 import 'package:app_lang/services/tech_stack_detector.dart';
 import 'package:app_lang/services/app_service.dart';
+import 'dart:typed_data';
 
 class AppDetailScreen extends StatefulWidget {
   final AppInfo app;
@@ -148,11 +149,13 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   padding: const EdgeInsets.all(8),
-                  child: Icon(
-                    Icons.android,
-                    size: 48,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+                  child: widget.app.iconData != null
+                    ? Image.memory(widget.app.iconData!, width: 48, height: 48, fit: BoxFit.contain)
+                    : Icon(
+                        Icons.android,
+                        size: 48,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(

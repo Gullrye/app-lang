@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:app_lang/services/app_service.dart';
 import 'package:app_lang/services/tech_stack_detector.dart';
 import 'package:app_lang/screens/app_detail_screen.dart';
+import 'dart:typed_data';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -175,7 +176,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildAppListItem(AppInfo app) {
     return ListTile(
-      leading: const Icon(Icons.android, size: 48),
+      leading: app.iconData != null 
+        ? Image.memory(app.iconData!, width: 48, height: 48, fit: BoxFit.contain)
+        : const Icon(Icons.android, size: 48),
       title: Text(app.appName),
       subtitle: Text(app.packageName),
       trailing: const Icon(Icons.arrow_forward_ios),

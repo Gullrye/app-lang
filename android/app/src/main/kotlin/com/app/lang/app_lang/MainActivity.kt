@@ -2,10 +2,15 @@ package com.app.lang.app_lang
 
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
+import android.util.Base64
 import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.zip.ZipFile
 import kotlin.concurrent.thread
@@ -63,6 +68,14 @@ class MainActivity: FlutterActivity() {
             try {
                 val packageInfo = packageManager.getPackageInfo(appInfo.packageName, 0)
                 
+                // 获取应用图标
+                val iconData = try {
+                    val drawable = appInfo.loadIcon(packageManager)
+                    drawableToByteArray(drawable)
+                } catch (e: Exception) {
+                    null
+                }
+                
                 val appMap = mapOf(
                     "appName" to appInfo.loadLabel(packageManager).toString(),
                     "packageName" to appInfo.packageName,
@@ -70,7 +83,8 @@ class MainActivity: FlutterActivity() {
                     "versionCode" to packageInfo.versionCode,
                     "apkPath" to appInfo.sourceDir,
                     "installTimeMillis" to packageInfo.firstInstallTime,
-                    "updateTimeMillis" to packageInfo.lastUpdateTime
+                    "updateTimeMillis" to packageInfo.lastUpdateTime,
+                    "iconData" to iconData
                 )
                 
                 appsList.add(appMap)
@@ -81,6 +95,27 @@ class MainActivity: FlutterActivity() {
         }
         
         return appsList
+    }
+
+    private fun drawableToByteArray(drawable: Drawable): ByteArray? {
+        try {
+            val bitmap = Bitmap.createBitmap(
+                drawable.intrinsicWidth,
+                drawable.intrinsicHeight,
+                Bitmap.Config.ARGB_8888
+            )
+            
+            val canvas = Canvas(bitmap)
+            drawable.setBounds(0, 0, canvas.width, canvas.height)
+            drawable.draw(canvas)
+            
+            val outputStream = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
+            return outputStream.toByteArray()
+        } catch (e: Exception) {
+            Log.e("MainActivity", "Error converting drawable to byte array: ${e.message}")
+            return null
+        }
     }
 
     private fun analyzeApk(apkPath: String?, packageName: String?): String? {
